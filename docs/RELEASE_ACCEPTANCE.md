@@ -765,3 +765,34 @@ ruamel.yaml (0.18.16); the earlier "ruamel.yaml is absent" observation came
 from the standalone tools/python-3.14.x interpreters. With the v0.21.6 Core
 root the native suite runs on T4. T1 native is likewise 22/22 since PR #19
 (fix of R67). Four-platform evidence for 3.5.6 is complete: T1, T2, T3 and T4.
+
+## Addendum 3.6.0 - message:inbound identity contract message-inbound-v1 (2026-12-15, Asia/Shanghai)
+
+`message:inbound` contexts now carry three additive identity fields: `emitter`
+(`hermes-wechat-enhance`), `emitter_version` (the loaded version read from
+plugin.yaml at runtime) and `contract` (`message-inbound-v1`). Existing context
+fields are unchanged. The contract, compatibility rules and upgrade order live in
+`docs/DEVELOPMENT_MEMORANDUM.md` ("message:inbound contract message-inbound-v1
+(3.6.0)"). Agreement: IF-wechat-email-inbound-v1 with hermes-email-watchdog
+(0.22.7+); consumers gate on emitter_version / contract, this plugin does not
+gate on consumer versions.
+
+Regression: `scripts/test-inbound-rewrite.py` (23 checks) now also asserts the
+three fields, that emitter_version equals plugin.yaml's version, that legacy
+context fields are retained, and that a quoted reference carries the identity.
+
+Tree: main 3ac5db2 + feat/emitter-contract-3.6.0 commit 1736901, manifest 3.6.0.
+
+### Four-platform acceptance for 3.6.0 (2026-12-15, Asia/Shanghai)
+
+| Target | Environment | Result |
+| --- | --- | --- |
+| T1 container | hermes-v0213-gateway, Python 3.13.5 | consistency OK; 16/16 pure regressions (test-inbound-rewrite 23/23); native 22/22 |
+| T2 Linux native | ubuntu22-test, Ubuntu 22.04, Python 3.10.12 | consistency OK; 16/16 pure regressions (test-inbound-rewrite 23/23) |
+| T3 WSL2 | operator WSL2 Ubuntu-24.04, kernel 6.6.87.2, Python 3.12.3 | consistency OK; 16/16 pure regressions (test-inbound-rewrite 23/23) |
+| T4 Windows native | win11-test, Windows 11; pure: system Python 3.12.7; native: install venv Python 3.14.9 with ruamel.yaml 0.18.16 and Hermes Agent v0.21.6 (git archive v0.21.6 to C:\tmp\hermes-0216) | pure 16/16 (exit 0); native 22/22 (exit 0) |
+
+Notes:
+
+* T4 tree extracted from the branch commit 1736901 to C:\tmp\we360-t4.
+* T1 native used the production container's /opt/hermes; VM stopped after capture.
