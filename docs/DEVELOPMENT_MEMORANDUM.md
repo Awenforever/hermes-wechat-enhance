@@ -594,3 +594,34 @@ Core's weixin adapter reads text only from `item_list` entries with
 `{"text": ...}` item, which was silently ignored in production. Rewrite the
 real text item in place and keep the test fixture in the real shape; a
 synthetic shape let the 3.5.5 regression pass while the feature was a no-op.
+
+## 2026-12-15 - message:inbound contract message-inbound-v1 (3.6.0)
+
+`message:inbound` is emitted by this plugin; Hermes Core does not emit it. The
+context keeps every existing key - `platform`, `authorized`,
+`authorization_source`, `user_id`, `chat_id`, `chat_type`, `message_id`,
+`message`, `reference{present, message_id, text, title, type, cache_hit}` - and
+since 3.6.0 also carries three additive identity fields:
+
+| field | value |
+| --- | --- |
+| `emitter` | `hermes-wechat-enhance` |
+| `emitter_version` | the loaded package version, read from plugin.yaml at runtime |
+| `contract` | `message-inbound-v1` |
+
+Compatibility rules:
+
+* `contract` names the request/decision shape, not the release number. A
+  breaking change to the context or to the accepted decisions bumps it
+  (`message-inbound-v2`, ...).
+* Consumers gate on `emitter_version` / `contract`; this plugin does not gate on
+  or assume any consumer version. No consumer subscribed is not an error.
+* The `rewrite` decision is functionally usable from 3.5.6 (3.5.5 wrote the
+  wrong Weixin item shape). Consumers treat older emitters as too old for rewrite.
+* Transition: 3.6.0 is the first release carrying the three fields. Legacy
+  emitters without them may still serve handled commands, but a consumer must
+  not trust rewrite from an emitter whose version it cannot confirm.
+* Upgrade order: this plugin (emitter fields) first, then consumers (gate). The
+  first consumer is hermes-email-watchdog; its README/SKILL links here and states
+  its own minimum version. Agreement id: IF-wechat-email-inbound-v1 (2026-12-15,
+  center projects/plugins/wechat-enhance/LOG.md).

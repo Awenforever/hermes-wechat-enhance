@@ -6,7 +6,7 @@
 
 [![Hermes](https://img.shields.io/badge/Hermes-%3E%3D0.21.3%2C%20%3C0.22-5965f2)](https://github.com/NousResearch/hermes-agent)
 [![Channel](https://img.shields.io/badge/channel-Weixin-07c160)](#what-it-does)
-[![Release](https://img.shields.io/badge/release-3.5.6-7950f2)](plugin.yaml)
+[![Release](https://img.shields.io/badge/release-3.6.0-7950f2)](plugin.yaml)
 [![License](https://img.shields.io/badge/license-MIT-2f9e44)](LICENSE)
 
 [简体中文](README_CN.md) · [Install](#install) · [Configure](#configure) · [Troubleshoot](#troubleshoot)
@@ -61,6 +61,12 @@ The action bridge is channel infrastructure, not a dependency on any business
 plugin. It refreshes Context Token and drains FIFO first, then offers native
 quotes and leading `@` commands to installed consumers. Unknown commands and
 unhandled references continue to Hermes as ordinary chat.
+
+The `message:inbound` context carries the additive identity fields `emitter`
+(`hermes-wechat-enhance`), `emitter_version` and `contract: "message-inbound-v1"`.
+Consumers that use the `rewrite` decision should require version >= 3.5.6 and
+check the contract; the contract text lives in
+[`docs/DEVELOPMENT_MEMORANDUM.md`](docs/DEVELOPMENT_MEMORANDUM.md).
 
 ## Requirements
 
