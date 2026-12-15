@@ -1,4 +1,11 @@
-"""``message:inbound`` may rewrite the user text and still let the turn route."""
+"""``message:inbound`` may rewrite the user text and still let the turn route.
+
+Regression for the 3.5.5 production failure: real Weixin item_list entries
+carry the text at `item[type == 1].text_item.text`. The old helper only knew
+a flat `{"text": ...}` entry, so the rewritten prompt was inserted as an
+entry Core's `_extract_text` ignores and the agent still received the raw
+`@原文` command.
+"""
 from __future__ import annotations
 
 import asyncio
@@ -19,6 +26,18 @@ def _install_gateway_stubs():
     platforms = types.ModuleType("gateway.platforms")
     platforms.__path__ = []
     weixin = types.ModuleType("gateway.platforms.weixin")
+
+    def _extract_text(items):
+        # Mirror Core's text rule: only type == 1 entries, reading
+        # text_item.text and never a top-level "text" key.
+        for item in items or ():
+            if isinstance(item, dict) and item.get("type") == 1:
+                text_item = item.get("text_item")
+                if isinstance(text_item, dict):
+                    return str(text_item.get("text") or "")
+        return ""
+
+    weixin._extract_text = _extract_text
     weixin._guess_chat_type = lambda message, account: (
         "dm",
         str(message.get("from_user_id") or ""),
@@ -76,18 +95,24 @@ class FakeAdapter:
 
 
 def message_with_text(value):
+    """The real Weixin item shape (not the legacy flat fixture)."""
     return {
         "message_id": "m-1",
         "from_user_id": "peer",
         "context_token": "tok",
-        "item_list": [{"text": value}],
+        "item_list": [{"type": 1, "text_item": {"text": value}}],
     }
 
 
-async def run(M, results, value):
+def core_text(message):
+    return sys.modules["gateway.platforms.weixin"]._extract_text(message["item_list"])
+
+
+async def run(M, results, value, message=None):
     hooks = FakeHooks(results)
     adapter = FakeAdapter()
-    message = message_with_text(value)
+    if message is None:
+        message = message_with_text(value)
     normalized = {"text": value, "reference": {"present": False}}
     previous = RUN_MOD._gateway_runner_ref
     RUN_MOD._gateway_runner_ref = lambda: types.SimpleNamespace(hooks=hooks)
@@ -108,7 +133,7 @@ async def main():
         "@原文\n这封邮件要我做什么？",
     )
     check("not claimed by the hook", claimed is False)
-    check("text rewritten", message["item_list"][0]["text"].startswith("QUESTION"))
+    check("text rewritten in the real item shape", core_text(message) == "QUESTION\n\nEMAIL BODY")
     check("hook sent nothing", adapter.sent == [])
 
     print("== B. handled still sends and claims ==")
@@ -117,12 +142,12 @@ async def main():
     )
     check("claimed", claimed is True)
     check("reply sent once", len(adapter.sent) == 1)
-    check("text untouched", message["item_list"][0]["text"] == "@原文")
+    check("text untouched", core_text(message) == "@原文")
 
     print("== C. blank rewrite is ignored ==")
     claimed, message, _adapter, _ = await run(M, [{"decision": "rewrite", "message": "   "}], "@原文\n问题")
     check("not claimed", claimed is False)
-    check("text untouched", message["item_list"][0]["text"] == "@原文\n问题")
+    check("text untouched", core_text(message) == "@原文\n问题")
 
     print("== D. unknown decision falls through ==")
     claimed, _message, adapter, _ = await run(M, [{"decision": "ignore"}], "@原文")
@@ -139,7 +164,31 @@ async def main():
         "@原文\n问题",
     )
     check("handled still claimed", claimed is True)
-    check("rewrite kept", message["item_list"][0]["text"] == "WITH CONTEXT")
+    check("rewrite kept", core_text(message) == "WITH CONTEXT")
+
+    print("== F. quoted reference is kept while the text is replaced ==")
+    quoted = message_with_text("@原文\n问题")
+    quoted["item_list"][0]["ref_msg"] = {"svr_id": "server-1", "title": "### 📬 新邮件"}
+    claimed, message, adapter, _ = await run(
+        M,
+        [{"decision": "rewrite", "message": "QUESTION\nEMAIL BODY", "source": "hermes-email-watchdog"}],
+        "@原文\n问题",
+        message=quoted,
+    )
+    check("not claimed", claimed is False)
+    check("core sees replacement", core_text(message) == "QUESTION\nEMAIL BODY")
+    check("ref_msg kept", message["item_list"][0]["ref_msg"]["svr_id"] == "server-1")
+
+    print("== G. empty or text-less item_list gains a Core-readable text item ==")
+    for empty in ([], [{"type": 2, "image_item": {}}]):
+        msg = {"item_list": list(empty)}
+        M._apply_inbound_rewrite(msg, "HELLO")
+        check("core-readable replacement (%d items)" % len(empty), core_text(msg) == "HELLO")
+
+    print("== H. legacy flat text items are still rewritten ==")
+    flat = {"item_list": [{"text": "@原文\n问题"}]}
+    M._apply_inbound_rewrite(flat, "NEW")
+    check("flat shape", flat["item_list"][0]["text"] == "NEW")
 
     print()
     print("RESULT pass=%d fail=%d" % (PASS, FAIL))

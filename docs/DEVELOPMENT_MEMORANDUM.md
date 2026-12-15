@@ -584,3 +584,13 @@ Scope of the event itself: message:inbound is emitted here, by this plugin,
 when a Weixin message carries a quote reference or starts with an @ command.
 Hermes Core does not emit it, so every consumer of this event is, today,
 reachable only on Weixin and only while this plugin is installed.
+
+
+## 2026-12-15 - Inbound rewrite must target the real Weixin item (3.5.6)
+
+Core's weixin adapter reads text only from `item_list` entries with
+`type == 1`: `item["text_item"]["text"]` (`_extract_text`). The 3.5.5
+`_apply_inbound_rewrite` looked for a top-level `text` key and inserted a flat
+`{"text": ...}` item, which was silently ignored in production. Rewrite the
+real text item in place and keep the test fixture in the real shape; a
+synthetic shape let the 3.5.5 regression pass while the feature was a no-op.
