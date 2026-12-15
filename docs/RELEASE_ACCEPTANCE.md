@@ -714,3 +714,36 @@ First consumer: hermes-email-watchdog 0.22.7 `@原文` + question.
 
 Regression: scripts/test-inbound-rewrite.py (12 checks), registered in the
 CI required list.
+
+## Addendum 3.5.6 - inbound rewrite writes to the real Weixin item shape (2026-12-15, Asia/Shanghai)
+
+The 3.5.5 rewrite decision only mutated a flat `{"text": ...}` item. Real
+Weixin inbound messages carry the user's text at
+`item_list[type == 1].text_item.text`, and Core's `_extract_text` reads only
+that field, so the rewritten prompt was ignored and the agent still received
+the raw `@原文` command. Reproduction through the real functions: before the
+fix `_apply_inbound_rewrite` + Core `_extract_text` returned the 14-character
+original; after the fix it returns the replacement text.
+
+The helper now rewrites the first real text item in place (keeping `ref_msg`),
+retains the flat legacy shape for older fixtures, and inserts a real-shaped
+text item when the list is empty or text-less. `scripts/test-inbound-rewrite.py`
+now builds messages in the real shape, asserts through Core's text rule, and
+covers a quoted reference, an empty list and a text-less list (18 checks).
+
+### Three-platform acceptance for 3.5.6 (2026-12-15, Asia/Shanghai)
+
+Tree: fix commit 3617a5f plus the version bump, manifest 3.5.6.
+
+| Target | Environment | Result |
+| --- | --- | --- |
+| T1 container | hermes-v0213-gateway, Python 3.13.5 | consistency OK; 16/16 pure regressions; test-inbound-rewrite 18/18 |
+| T2 Linux native | ubuntu22-test, Ubuntu 22.04, Python 3.10.12 | consistency OK; 16/16 pure regressions; test-inbound-rewrite 18/18 |
+| T3 WSL2 | operator WSL2 Ubuntu-24.04, kernel 6.6.87.2, Python 3.12.3 | consistency OK; 16/16 pure regressions; test-inbound-rewrite 18/18 |
+| T4 Windows native | win11-test | not run: VM powered off on 2026-12-15; not claimed |
+
+Notes:
+
+* T1 native (`--hermes-root /opt/hermes`): still stops at
+  `scripts/test-final-origin-producer.py` AssertionError, identical to the 3.5.5
+  baseline (tracked as R67); not caused by this change.
