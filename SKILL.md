@@ -64,6 +64,10 @@ Persistent user data under
   shared restart-notification setting because that would also silence shutdown.
 - Quoted and leading `@` actions are offered to independently installed
   consumers; unhandled input continues to Hermes normally.
+- `message:inbound` contexts carry `emitter`, `emitter_version` (runtime
+  plugin.yaml version) and `contract: "message-inbound-v1"`. Consumers using
+  the `rewrite` decision should require >= 3.5.6 and check the contract
+  (docs/DEVELOPMENT_MEMORANDUM.md).
 
 ## Verification and release
 

@@ -190,6 +190,25 @@ async def main():
     M._apply_inbound_rewrite(flat, "NEW")
     check("flat shape", flat["item_list"][0]["text"] == "NEW")
 
+    print("== I. context advertises the emitter contract (message-inbound-v1) ==")
+    wanted_version = ""
+    for line in (ROOT / "plugin.yaml").read_text(encoding="utf-8").splitlines():
+        if line.strip().startswith("version:"):
+            wanted_version = line.split(":", 1)[1].strip().strip(chr(34) + chr(39))
+            break
+    claimed, _message, _adapter, hooks = await run(M, [], "@原文\n问题")
+    ctx = hooks.contexts[-1] if hooks.contexts else {}
+    check("context carries emitter", ctx.get("emitter") == "hermes-wechat-enhance")
+    check("context carries contract", ctx.get("contract") == "message-inbound-v1")
+    check("emitter_version comes from plugin.yaml", bool(wanted_version) and ctx.get("emitter_version") == wanted_version, repr(ctx.get("emitter_version")))
+    legacy_keys = ("platform", "authorized", "authorization_source", "user_id", "chat_id", "chat_type", "message_id", "message", "reference")
+    check("legacy context fields retained", all(k in ctx for k in legacy_keys))
+    quoted = message_with_text("@原文\n问题")
+    quoted["item_list"][0]["ref_msg"] = {"svr_id": "server-identity", "title": "### 📬 新邮件"}
+    claimed, _message, _adapter, hooks = await run(M, [], "@原文\n问题", message=quoted)
+    ctx2 = hooks.contexts[-1] if hooks.contexts else {}
+    check("quoted context carries identity", ctx2.get("emitter") == "hermes-wechat-enhance" and ctx2.get("emitter_version") == wanted_version and ctx2.get("contract") == "message-inbound-v1")
+
     print()
     print("RESULT pass=%d fail=%d" % (PASS, FAIL))
     if FAIL:

@@ -6,7 +6,7 @@
 
 [![Hermes](https://img.shields.io/badge/Hermes-%3E%3D0.21.3%2C%20%3C0.22-5965f2)](https://github.com/NousResearch/hermes-agent)
 [![微信](https://img.shields.io/badge/通道-Weixin-07c160)](#核心能力)
-[![版本](https://img.shields.io/badge/版本-3.5.6-7950f2)](plugin.yaml)
+[![版本](https://img.shields.io/badge/版本-3.6.0-7950f2)](plugin.yaml)
 [![许可证](https://img.shields.io/badge/许可证-MIT-2f9e44)](LICENSE)
 
 [English](README.md) · [快速安装](#快速安装) · [个性化配置](#个性化配置) · [故障排查](#故障排查)
@@ -55,6 +55,11 @@ Profile 健康，安装或升级本插件不需要重新扫码、重新配对。
 动作桥接是通用通道能力，不依赖任何业务插件。它先刷新 Context Token 并恢复
 FIFO，再把原生引用和行首 `@` 命令交给已安装的消费者；未知命令和无人处理的
 引用仍按普通对话进入 Hermes。
+
+`message:inbound` 的 context 带增量身份字段 `emitter`（`hermes-wechat-enhance`）、
+`emitter_version` 与 `contract: "message-inbound-v1"`。使用 `rewrite` 决策的消费者应要求
+版本 >= 3.5.6 并检查该 contract；契约正文见
+[`docs/DEVELOPMENT_MEMORANDUM.md`](docs/DEVELOPMENT_MEMORANDUM.md)。
 
 ## 环境要求
 

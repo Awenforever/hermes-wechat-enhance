@@ -31,6 +31,8 @@ logger = logging.getLogger(__name__)
 
 MARKER = "HERMES_WECHAT_V021_BUBBLE_FOOTER_V5"
 DELIVERY_MARKER = "HERMES_WECHAT_V021_FIFO_CONTEXT_REFRESH_V3"
+INBOUND_EMITTER = "hermes-wechat-enhance"
+INBOUND_CONTRACT = "message-inbound-v1"
 FOOTER_RESERVE = 160
 
 _ACTIVE_MODEL: contextvars.ContextVar[str] = contextvars.ContextVar(
@@ -872,6 +874,7 @@ async def _emit_inbound_action(adapter: Any, message: Dict[str, Any], normalized
         hooks = getattr(runner, "hooks", None) if runner is not None else None
         if hooks is None:
             return False
+        emitter_version = str(_package_identity().get("version") or "")
         context = {
             "platform": "weixin",
             "authorized": True,
@@ -882,6 +885,9 @@ async def _emit_inbound_action(adapter: Any, message: Dict[str, Any], normalized
             "message_id": str(message.get("message_id") or ""),
             "message": current_text,
             "reference": dict(reference),
+            "emitter": INBOUND_EMITTER,
+            "emitter_version": emitter_version,
+            "contract": INBOUND_CONTRACT,
         }
         results = await hooks.emit_collect("message:inbound", context)
         rewritten = False
