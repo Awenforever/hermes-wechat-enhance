@@ -740,10 +740,28 @@ Tree: fix commit 3617a5f plus the version bump, manifest 3.5.6.
 | T1 container | hermes-v0213-gateway, Python 3.13.5 | consistency OK; 16/16 pure regressions; test-inbound-rewrite 18/18 |
 | T2 Linux native | ubuntu22-test, Ubuntu 22.04, Python 3.10.12 | consistency OK; 16/16 pure regressions; test-inbound-rewrite 18/18 |
 | T3 WSL2 | operator WSL2 Ubuntu-24.04, kernel 6.6.87.2, Python 3.12.3 | consistency OK; 16/16 pure regressions; test-inbound-rewrite 18/18 |
-| T4 Windows native | win11-test | not run: VM powered off on 2026-12-15; not claimed |
+| T4 Windows native | win11-test | PASS in the follow-up below: 16/16 pure; 22/22 native with Hermes 0.21.6 |
 
 Notes:
 
-* T1 native (`--hermes-root /opt/hermes`): still stops at
-  `scripts/test-final-origin-producer.py` AssertionError, identical to the 3.5.5
-  baseline (tracked as R67); not caused by this change.
+* T1 native (`--hermes-root /opt/hermes`): 22/22 after PR #19 (merged 53023db,
+  test-only fix of R67: lift the token budget in the final-origin fixture).
+
+### T4 acceptance follow-up for 3.5.6 (2026-12-15, Asia/Shanghai)
+
+The T4 row above was recorded while win11-test was powered off. With the VM
+started for this follow-up (user-authorised window), the Windows-native checks
+pass on the main tree 53023db - runtime code identical to tag v3.5.6 (aeb92b9);
+only scripts/test-final-origin-producer.py carries the test-only token-budget
+fixture fix from PR #19.
+
+| Check | Environment | Result |
+| --- | --- | --- |
+| Pure regressions | win11-test, Windows 11, system Python 3.12.7 | ENHANCE_REGRESSION_PASS count=16 native=False, exit 0 |
+| Native (--hermes-root) | win11-test, Hermes Agent 0.21.6 (git archive v0.21.6 -> C:\\tmp\\hermes-0216), install venv Python 3.14.9 with ruamel.yaml 0.18.16 | ENHANCE_REGRESSION_PASS count=22 native=True, exit 0 |
+
+Correction to the 3.5.4 note: the VM's Hermes install venv interpreters do ship
+ruamel.yaml (0.18.16); the earlier "ruamel.yaml is absent" observation came
+from the standalone tools/python-3.14.x interpreters. With the v0.21.6 Core
+root the native suite runs on T4. T1 native is likewise 22/22 since PR #19
+(fix of R67). Four-platform evidence for 3.5.6 is complete: T1, T2, T3 and T4.
