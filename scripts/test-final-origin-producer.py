@@ -24,6 +24,11 @@ async def main():
     from gateway.run_turn import GatewayTurnMixin
     from gateway.run import GatewayRunner
     from hermes_wechat_enhance import v021_bubble_footer as M
+    # This scenario proves final-origin provenance across more than ten bubbles
+    # on one Context Token; the ten-use budget has its own dedicated regression
+    # test (test-token-use-budget.py), so lift it here to keep the provenance
+    # chain on one token (same pattern as test-v021-bubble-footer.py).
+    M.TOKEN_USE_BUDGET = 100
     M.patch_turn_runner_status()
     physical=[]
     def make_adapter(account):
