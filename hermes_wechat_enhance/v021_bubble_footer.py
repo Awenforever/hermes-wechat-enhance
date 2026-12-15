@@ -822,16 +822,30 @@ def normalize_weixin_inbound_reference(
 
 
 def _apply_inbound_rewrite(message: Dict[str, Any], text: str) -> bool:
-    """Replace the user text of an inbound message before core routes it."""
+    """Replace the user text of an inbound message before core routes it.
+
+    Core's weixin adapter reads the user's text from
+    `item["text_item"]["text"]` on entries whose `type` is the text item
+    type (1).  Rewrite that field in place; a flat `{"text": ...}` entry is
+    still honoured for older fixtures, and a missing text entry is added in
+    the shape the adapter actually reads.
+    """
     items = message.get("item_list")
     if not isinstance(items, list) or not items:
-        message["item_list"] = [{"text": text}]
+        message["item_list"] = [{"type": 1, "text_item": {"text": text}}]
         return True
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        text_item = item.get("text_item")
+        if item.get("type") == 1 and isinstance(text_item, dict):
+            text_item["text"] = text
+            return True
     for item in items:
         if isinstance(item, dict) and "text" in item:
             item["text"] = text
             return True
-    items.insert(0, {"text": text})
+    items.insert(0, {"type": 1, "text_item": {"text": text}})
     return True
 
 
