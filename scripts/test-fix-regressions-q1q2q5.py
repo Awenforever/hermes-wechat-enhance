@@ -68,25 +68,17 @@ def model_of(chunk: str) -> str:
 
 
 def get_platform():
-    for mod, name in (("gateway.platforms.base", "Platform"), ("gateway.config", "Platform"),
-                      ("gateway.run_turn", "Platform")):
-        try:
-            m = __import__(mod, fromlist=[name])
-            P = getattr(m, name)
-            if hasattr(P, "WEIXIN"):
-                return P.WEIXIN
-        except Exception:
-            continue
-    class _P:
-        value = "weixin"
-    return _P()
+    from _hermes_compat import platform_weixin
+    return platform_weixin()
 
 
 def build_adapter(home: str, sent: list, *, transport_raises: BaseException | None = None):
     """Real WeixinAdapter with only the physical send faked (marked FAKE TRANSPORT)."""
     from gateway.config import PlatformConfig
-    from gateway.platforms.weixin import WeixinAdapter
-    from gateway.platforms import weixin as wxmod
+    from _hermes_compat import weixin_module, register_weixin_platform
+    wxmod = weixin_module()
+    register_weixin_platform(wxmod)
+    WeixinAdapter = wxmod.WeixinAdapter
 
     adapter = WeixinAdapter(PlatformConfig(
         enabled=True, token="test-token",

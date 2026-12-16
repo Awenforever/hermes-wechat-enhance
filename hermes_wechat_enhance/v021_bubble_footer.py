@@ -1970,7 +1970,8 @@ def patch_turn_runner_status() -> bool:
                 model = getattr(agent, 'model', None) or result.get('model') or result.get('model_name')
                 body = result.get('final_response')
                 if model and isinstance(body, str) and body.strip() and body != '(empty)':
-                    adapter = getattr(ctx, '_status_adapter', None) or getattr(self, 'adapter', None)
+                    adapter = (getattr(ctx, '_status_adapter', None) or getattr(ctx, '_live_status_adapter', None)
+                               or getattr(self, 'adapter', None))
                     if adapter is None:
                         owner = getattr(self, '_runner', None)
                         resolve = getattr(owner, '_delivery_adapter_for', None)
@@ -2700,6 +2701,33 @@ def patch_adapter(adapter: Any) -> bool:
     return True
 
 
+def _bind_weixin_module_alias(adapters: Iterable[Any]) -> str:
+    """Bind the live Weixin adapter module under its 0.21 import path.
+
+    Hermes 0.22+ ships Weixin as the bundled platform plugin
+    plugins/platforms/weixin/adapter.py (and 1.0+ as an official platform
+    plugin); only 0.21 exposed gateway.platforms.weixin. Our lazy imports keep
+    using that stable path, so point it at the module that defines the live
+    adapter instance.
+    """
+    import sys
+
+    existing = sys.modules.get("gateway.platforms.weixin")
+    if existing is not None and hasattr(existing, "_send_message"):
+        return str(getattr(existing, "__name__", ""))
+    for adapter in adapters:
+        module_name = type(adapter).__module__
+        module = sys.modules.get(module_name)
+        if module is None or not hasattr(module, "_send_message"):
+            continue
+        sys.modules["gateway.platforms.weixin"] = module
+        parent = sys.modules.get("gateway.platforms")
+        if parent is not None:
+            setattr(parent, "weixin", module)
+        return module_name
+    return ""
+
+
 async def install_v021_bubble_footer_hook(
     context: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
@@ -2721,6 +2749,8 @@ async def install_v021_bubble_footer_hook(
     except Exception as exc:
         if not adapters:
             logger.error("Hermes WeChat Enhance: v0.21 adapter discovery failed: %s", exc)
+
+    _bind_weixin_module_alias(adapters)
 
     model_route_installed = patch_gateway_runner(runner)
     stream_origin_installed = patch_stream_consumer()

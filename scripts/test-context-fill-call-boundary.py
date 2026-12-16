@@ -13,12 +13,13 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from gateway.session import SessionSource
 from gateway.config import Platform
+from _hermes_compat import platform_weixin
 from gateway.run import GatewayRunner
 from hermes_wechat_enhance import v021_bubble_footer as M
 
 
 async def main():
-    source = SessionSource(platform=Platform.WEIXIN, chat_id='synthetic-peer')
+    source = SessionSource(platform=platform_weixin(), chat_id='synthetic-peer')
     assert not hasattr(source, 'session_key')
     real = inspect.signature(GatewayRunner._run_agent_inner)
     assert 'session_key' in real.parameters and 'source' in real.parameters

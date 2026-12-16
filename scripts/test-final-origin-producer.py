@@ -18,7 +18,10 @@ sys.path.insert(0,str(ROOT))
 async def main():
     from gateway.config import PlatformConfig,Platform
     from gateway.session import SessionSource
-    from gateway.platforms.weixin import WeixinAdapter
+    from _hermes_compat import weixin_module, platform_weixin, register_weixin_platform
+    _wx = weixin_module()
+    register_weixin_platform(_wx)
+    WeixinAdapter = _wx.WeixinAdapter
     from gateway.run_turn_runner import TurnRunner
     from gateway.turn_context import TurnContext
     from gateway.run_turn import GatewayTurnMixin
@@ -42,7 +45,7 @@ async def main():
         return adapter
     adapter=make_adapter('synthetic-account')
     peer='synthetic-peer'
-    source=SessionSource(platform=Platform.WEIXIN,chat_id=peer)
+    source=SessionSource(platform=platform_weixin(),chat_id=peer)
     for model,body in (
             ('synthetic-primary','A queued final response, no stream consumer.'),
             ('synthetic-backup','Another queued final, after a fallback.'),
@@ -52,8 +55,10 @@ async def main():
         getattr(M,'_FINAL_ORIGINS',{}).clear()
         M._remember_model(peer,'synthetic-stale-model')
         response=dict(final_response=body,model='synthetic-requested-model',completed=True,failed=False,messages=[])
+        import inspect as _inspect
+        _status_key = '_live_status_adapter' if '_live_status_adapter' in _inspect.signature(TurnContext).parameters else '_status_adapter'
         ctx=TurnContext(source=source,agent_holder=[SimpleNamespace(model=model)],
-            _status_adapter=adapter,result_holder=[None],session_key='synthetic-session',
+            **{_status_key: adapter},result_holder=[None],session_key='synthetic-session',
             stream_consumer_holder=[None],_status_thread_metadata=None,event_message_id=None,
             inbound_message_id='synthetic-inbound',run_generation=1)
         producer=object.__new__(TurnRunner)
