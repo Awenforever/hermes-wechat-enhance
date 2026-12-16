@@ -115,7 +115,10 @@ if __name__ == '__main__':
     if args.hermes_root:
         sys.path.insert(0, str(args.hermes_root.resolve()))
         from gateway.config import PlatformConfig
-        from gateway.platforms.weixin import WeixinAdapter
+        from _hermes_compat import weixin_module, register_weixin_platform
+        _wx = weixin_module()
+        register_weixin_platform(_wx)
+        WeixinAdapter = _wx.WeixinAdapter
         class NativeAdapter(WeixinAdapter):
             def __init__(self):
                 super().__init__(PlatformConfig(enabled=True, token='synthetic-token', extra={

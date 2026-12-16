@@ -796,3 +796,33 @@ Notes:
 
 * T4 tree extracted from the branch commit 1736901 to C:\tmp\we360-t4.
 * T1 native used the production container's /opt/hermes; VM stopped after capture.
+
+## Addendum 3.7.0 - Hermes 0.22.x / 1.0.x compatibility (2026-12-16, Asia/Shanghai)
+
+3.7.0 makes the runtime bind to the Weixin adapter module that Hermes actually loads:
+0.21 exposes gateway.platforms.weixin; 0.22.x ships the bundled platform plugin
+plugins.platforms.weixin (adapter.py); 1.0.x ships the official weixin platform
+plugin (hermes-official-plugins/weixin 2.0.2 at 53b5b5b tested on 1.0.4). A startup
+bridge aliases the loaded adapter module under gateway.platforms.weixin, the
+turn-runner final-origin binding accepts Core 1.0's ctx._live_status_adapter, and the
+regression suites use scripts/_hermes_compat.py to resolve the platform member and
+adapter module per Core version. No transport behavior changed for 0.21.3.
+
+requires_hermes: ">=0.21.3,<1.1" (manifest 3.7.0), updated only after these runs:
+
+| Target | Environment | Result |
+| --- | --- | --- |
+| Hermes 0.21.3 | production container hermes-v0213-gateway, Python 3.13.5, temp copy of the branch | consistency OK; native suite 22/22 (ENHANCE_REGRESSION_PASS count=22 native=True) |
+| Hermes 0.22.5 | image digest sha256:fd822bae0a61bf023450737edbeaeea5fc6460f17cb4ee240a7e67b306ed63fb (local id 49b70739d2e8) | native suite 22/22; compat_gate validate rc0, doctor rc0 (manifest 3.7.0 / standalone OK), compat rc0 skipped (command unavailable in image) |
+| Hermes 1.0.4 | image digest sha256:84b5589e6e1127305f2843b2568a4b27506d9ceb94a1aa89e78c1cda9cfb5118 (local id 7c9339da445d) + official weixin platform plugin 2.0.2 (catalog sha 53b5b5b543e65c27c110bb985a7b36117d85274e) | native suite 22/22; compat_gate validate rc0, doctor rc0, compat rc0 skipped |
+
+Additional checks:
+
+* Pure regression suite on the NAS (no Core): 16/16; check-consistency.sh OK.
+* Hermes 1.0.4 plugin doctor needs a HERMES_HOME writable by the hermes user. The
+  stock engine/compat_gate.py mounts plugin read-only and creates /tmp/hh as root;
+  on 1.0.4 doctor drops to hermes and dies with HomeInitializationError for
+  /tmp/hh/cron before reading the plugin. Adding chmod 777 /tmp/hh in a temporary
+  copy of the gate makes doctor rc0 for the same plugin tree (the 1.0.4 numbers
+  above use that harness-only adjustment).
+* Not tested: Hermes 0.22.6/0.22.7, 1.0.0-1.0.3, and 0.23-0.9x.

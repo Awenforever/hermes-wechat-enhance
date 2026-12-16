@@ -18,7 +18,9 @@ if str(GATEWAY_SRC) not in sys.path:
     sys.path.insert(0, str(GATEWAY_SRC))
 
 from gateway.config import Platform, PlatformConfig
-from gateway.platforms import weixin
+from _hermes_compat import weixin_module, platform_weixin, register_weixin_platform
+weixin = weixin_module()
+register_weixin_platform(weixin)
 from gateway.platforms.base import BasePlatformAdapter, SendResult
 from gateway.platforms.event import MessageEvent, MessageType
 from gateway.run import GatewayRunner
@@ -33,7 +35,7 @@ class StubAdapter(BasePlatformAdapter):
     def __init__(self) -> None:
         super().__init__(
             PlatformConfig(enabled=True, token="test"),
-            Platform.WEIXIN,
+            platform_weixin(),
         )
 
     async def connect(self, *, is_reconnect: bool = False) -> bool:
@@ -122,7 +124,7 @@ async def stale_token_fallback_contract() -> None:
 def fifo_contract() -> None:
     runner = GatewayRunner.__new__(GatewayRunner)
     adapter = StubAdapter()
-    runner.adapters = {Platform.WEIXIN: adapter}
+    runner.adapters = {platform_weixin(): adapter}
     session_key = "weixin:user:fifo"
     source = adapter.build_source(
         chat_id="peer",

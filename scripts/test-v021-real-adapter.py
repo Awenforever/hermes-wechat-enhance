@@ -18,7 +18,10 @@ async def main() -> None:
     with tempfile.TemporaryDirectory() as td:
         os.environ["HERMES_HOME"] = td
         from gateway.config import PlatformConfig
-        from gateway.platforms.weixin import WeixinAdapter
+        from _hermes_compat import weixin_module, register_weixin_platform
+        _wx = weixin_module()
+        register_weixin_platform(_wx)
+        WeixinAdapter = _wx.WeixinAdapter
         from hermes_wechat_enhance.v021_bubble_footer import (
             _remember_model,
             _set_context_token,

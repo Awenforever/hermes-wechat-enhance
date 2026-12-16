@@ -625,3 +625,43 @@ Compatibility rules:
   first consumer is hermes-email-watchdog; its README/SKILL links here and states
   its own minimum version. Agreement id: IF-wechat-email-inbound-v1 (2026-12-15,
   center projects/plugins/wechat-enhance/LOG.md).
+
+## 2026-12-16 - Hermes 0.22.x / 1.0.x compatibility (3.7.0)
+
+Hermes 0.21.3 exposed the Weixin adapter at gateway.platforms.weixin. Hermes 0.22.x ships
+the same adapter as the bundled platform plugin plugins.platforms.weixin (adapter.py),
+and Hermes 1.0.x ships it as the official weixin platform plugin
+(hermes-official-plugins/weixin; 2.0.2 at 53b5b5b tested). The adapter methods our
+runtime wraps stayed the same (format_message, _split_text, _send_text_chunk,
+_send_file, send, _process_message, _token_store, _account_id, _dedup, and module
+helpers _send_message, _extract_text, _guess_chat_type, _normalize_markdown_blocks,
+_split_text_for_weixin_delivery).
+
+Changes:
+
+* _bind_weixin_module_alias(adapters) runs at gateway:startup before any other patch.
+  It looks up the module that defines the live adapter class
+  (sys.modules[type(adapter).__module__]) and binds it under gateway.platforms.weixin
+  (sys.modules and the gateway.platforms attribute). All existing lazy imports keep
+  working on every supported Core without a compatibility fork in the transport code.
+* Turn-runner final-origin binding also accepts Core 1.0's ctx._live_status_adapter
+  (in addition to _status_adapter).
+* Regression suites load the Weixin module through scripts/_hermes_compat.py: 0.21
+  gateway.platforms.weixin; 0.22 plugins.platforms.weixin.adapter; 1.0 via
+  HERMES_WECHAT_WEIXIN_PLUGIN_PARENT=<dir containing weixin/> (or a registered official
+  plugin) and register the platform entry so Platform("weixin") resolves. Tests use
+  platform_weixin() instead of the removed Platform.WEIXIN member and pass the
+  TurnContext adapter keyword that the loaded Core accepts.
+
+Verified 2026-12-16 (3.7.0):
+
+* Hermes 0.22.5 image sha256:fd822bae...: native suite 22/22 (16 pure + 6 native).
+* Hermes 1.0.4 image sha256:84b5589e... + official weixin plugin 2.0.2
+  (53b5b5b...): native suite 22/22.
+* Hermes 0.21.3 production container: native suite 22/22.
+* Hermes 1.0.4 plugin doctor is only meaningful with a HERMES_HOME writable by the
+  hermes user. compat_gate's root-owned /tmp/hh makes doctor fail before it reads the
+  plugin; chmod 777 /tmp/hh avoids that harness artifact.
+
+Not tested: Hermes 0.22.6/0.22.7, 1.0.0-1.0.3 and future 0.23-0.9x.
+requires_hermes declares >=0.21.3,<1.1 only after the three checks above.
