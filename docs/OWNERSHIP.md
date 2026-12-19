@@ -25,7 +25,7 @@ authorization.
 
 - This plugin is the sole owner of Weixin FIFO, Context Token refresh and
   transport retry. Other plugins must not build a second WeChat send queue
-  (NAS `AGENTS.md` K16).
+  (NAS shared workspace rules, K16).
 - Never modify Hermes Core (`/opt/hermes`) or another plugin to make this
   plugin work. Core changes require a separate, explicitly authorized track.
 - Production writes, Gateway restarts and real Weixin sends each require
@@ -47,7 +47,7 @@ authorization.
 | Install-state diagnosis and repair | `docs/INSTALL_STATE_RUNBOOK.md` |
 | Change-impact checklist | `IMPACT_MATRIX.md` |
 | Current cross-agent task/status registration | Private [hermes-collab-center](https://github.com/Awenforever/hermes-collab-center) `projects/plugins/wechat-enhance/` (`PROJECT.md` §6 + `LOG.md` tail); NAS handoff `README.md` keeps executor registration only |
-| Machine identities, network and production map | NAS `~/Work/AGENTS.md` (machine table is the SSOT) |
+| Machine identities, network and production map | NAS shared workspace instruction file under `~/Work/` (machine table is the SSOT) |
 | Documentation rules (SSOT, banned terms, as-of) | [hermes-collab-center GOVERNANCE.md](https://github.com/Awenforever/hermes-collab-center/blob/main/GOVERNANCE.md) (canonical); NAS `~/Work/DOC_GOVERNANCE.md` is a redirect stub |
 
 ## Current execution tracks

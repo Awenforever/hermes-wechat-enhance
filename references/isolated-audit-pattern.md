@@ -14,10 +14,8 @@
 mkdir -p /tmp/hermes-audit-test/
 cd /tmp/hermes-audit-test/
 
-# 克隆官方源码（如已缓存则复用）
-if [ ! -d hermes-official ]; then
-    git clone --depth 1 --branch v2026.7.1 https://github.com/NousResearch/hermes-agent.git hermes-official
-fi
+# 官方源码已由 Git 客户端浅检出到 hermes-official（tag v2026.7.1）；如已缓存则复用
+# （本参考不内置克隆命令；请按团队流程准备该 checkout）
 
 # 模拟 /opt/hermes 目录结构
 cp -r hermes-official /tmp/hermes-audit-test/hermes-gw-test
