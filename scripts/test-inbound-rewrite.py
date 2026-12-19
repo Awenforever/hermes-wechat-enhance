@@ -194,7 +194,7 @@ async def main():
     wanted_version = ""
     for line in (ROOT / "plugin.yaml").read_text(encoding="utf-8").splitlines():
         if line.strip().startswith("version:"):
-            wanted_version = line.split(":", 1)[1].strip().strip(chr(34) + chr(39))
+            wanted_version = line.split(":", 1)[1].strip().strip("\"'")
             break
     claimed, _message, _adapter, hooks = await run(M, [], "@原文\n问题")
     ctx = hooks.contexts[-1] if hooks.contexts else {}

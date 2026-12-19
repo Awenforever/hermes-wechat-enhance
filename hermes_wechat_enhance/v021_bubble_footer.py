@@ -2039,7 +2039,7 @@ def _package_identity() -> Dict[str, str]:
         try:
             for line in candidate.read_text(encoding="utf-8").splitlines():
                 if line.strip().startswith("version:"):
-                    version = line.split(":", 1)[1].strip().strip(chr(34) + chr(39))
+                    version = line.split(":", 1)[1].strip().strip("\"'")
                     break
         except Exception:
             continue

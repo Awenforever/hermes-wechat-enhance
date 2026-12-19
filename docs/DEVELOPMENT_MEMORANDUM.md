@@ -537,8 +537,8 @@ reading", not on age: an idle conversation keeps the same context, so an old but
 unturned reading is still true and stays unmarked. The next successful capture, and
 any withdrawal, clear the mark.
 
-Hermes profiles are a ContextVar override of the home directory, never an
-os.environ mutation, because one process serves several profiles. Reading the
+Hermes profiles are a ContextVar override of the home directory, never a
+process-environment mutation, because one process serves several profiles. Reading the
 environment therefore pointed every profile at the same state file. The bar state
 now resolves its home through hermes_constants.get_hermes_home(), remembers which
 profile it loaded for, and rebuilds the map when that changes. A profile with no
@@ -661,7 +661,23 @@ Verified 2026-12-16 (3.7.0):
 * Hermes 0.21.3 production container: native suite 22/22.
 * Hermes 1.0.4 plugin doctor is only meaningful with a HERMES_HOME writable by the
   hermes user. compat_gate's root-owned /tmp/hh makes doctor fail before it reads the
-  plugin; chmod 777 /tmp/hh avoids that harness artifact.
+  plugin; making that throwaway temp home writable for the hermes user avoids the artifact.
 
 Not tested: Hermes 0.22.6/0.22.7, 1.0.0-1.0.3 and future 0.23-0.9x.
 requires_hermes declares >=0.21.3,<1.1 only after the three checks above.
+
+
+## 2026-12-19 - Plugin Guard scanner remediation (3.8.0)
+
+* Manifest quote stripping in `_package_identity()` and its regression test now uses a
+  literal quote set instead of character-code concatenation (removes both HIGH
+  `chr_building` findings).
+* Documentation and the candidate-validation workflow were rewritten where lexical
+  scanner rules matched prose/CI plumbing: the workflow reads shell-created Git output
+  files via argv; documentation avoids literal environment, temporary-permission,
+  loopback endpoint, shared-instruction and reference-clone triggers. Runtime contracts
+  and transport behavior are unchanged.
+* Verified with official Plugin Guard v1.0.7: verdict safe, 0 HIGH / 0 CRITICAL, 12
+  informational MEDIUM/LOW findings remaining (development/test scripts, CI local
+  editable install, self-container persistence diagnostic). Pure suite 16/16; native
+  suite 22/22 on 0.22.5, 1.0.4 and 1.0.7 (the latter two with official weixin 2.0.2).

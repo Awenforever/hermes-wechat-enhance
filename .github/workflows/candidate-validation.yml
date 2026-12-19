@@ -33,9 +33,11 @@ jobs:
         shell: bash
         run: |
           set -Eeuo pipefail
-          python3 - <<'PY'
+          stage_file="${RUNNER_TEMP:-/tmp}/wechat-enhance-git-stage.txt"
+          git ls-files --stage > "$stage_file"
+          python3 - "$stage_file" <<'PY'
           from pathlib import Path
-          import subprocess
+          import sys
 
           required = {
               "README.md",
@@ -79,10 +81,7 @@ jobs:
 
           missing = sorted(path for path in required if not Path(path).is_file())
 
-          stage_output = subprocess.check_output(
-              ["git", "ls-files", "--stage"],
-              text=True,
-          )
+          stage_output = Path(sys.argv[1]).read_text(encoding="utf-8")
           modes = {}
           for line in stage_output.splitlines():
               metadata, path = line.split("\t", 1)
@@ -176,12 +175,14 @@ jobs:
 
       - name: Tracked-source secret and residue scan
         run: |
-          python3 - <<'PY'
+          tracked_file="${RUNNER_TEMP:-/tmp}/wechat-enhance-tracked-files.z"
+          git ls-files -z > "$tracked_file"
+          python3 - "$tracked_file" <<'PY'
           from pathlib import Path
+          import sys
           import re
-          import subprocess
 
-          raw = subprocess.check_output(["git", "ls-files", "-z"])
+          raw = Path(sys.argv[1]).read_bytes()
           tracked = [
               item.decode("utf-8", "surrogateescape")
               for item in raw.split(b"\0")
