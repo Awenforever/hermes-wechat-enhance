@@ -6,7 +6,7 @@
 
 [![Hermes](https://img.shields.io/badge/Hermes-%3E%3D0.21.3%2C%20%3C0.22-5965f2)](https://github.com/NousResearch/hermes-agent)
 [![微信](https://img.shields.io/badge/通道-Weixin-07c160)](#核心能力)
-[![版本](https://img.shields.io/badge/版本-3.8.0-7950f2)](plugin.yaml)
+[![版本](https://img.shields.io/badge/版本-3.9.0-7950f2)](plugin.yaml)
 [![许可证](https://img.shields.io/badge/许可证-MIT-2f9e44)](LICENSE)
 
 [English](README.md) · [快速安装](#快速安装) · [个性化配置](#个性化配置) · [故障排查](#故障排查)
@@ -66,7 +66,7 @@ gateway 启动时绑定实际加载的 Weixin adapter，再应用运行时补丁
 
 ## 环境要求
 
-- Hermes `>=0.21.3,<1.1`（已在 0.21.3、0.22.5、1.0.4 实测）
+- Hermes `>=0.21.3,<1.2`（已在 0.21.3、0.22.5、1.0.4、1.0.7、1.1.0 实测）
 - Hermes 中已有可用的 Weixin 通道
 - 使用当前 Hermes 要求的 Python 运行时，不单独降级解释器
 - Windows 原生、Linux、WSL2 或基于 Linux 的 Docker / NAS 环境

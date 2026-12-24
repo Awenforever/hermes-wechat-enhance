@@ -6,7 +6,7 @@
 
 [![Hermes](https://img.shields.io/badge/Hermes-%3E%3D0.21.3%2C%20%3C0.22-5965f2)](https://github.com/NousResearch/hermes-agent)
 [![Channel](https://img.shields.io/badge/channel-Weixin-07c160)](#what-it-does)
-[![Release](https://img.shields.io/badge/release-3.8.0-7950f2)](plugin.yaml)
+[![Release](https://img.shields.io/badge/release-3.9.0-7950f2)](plugin.yaml)
 [![License](https://img.shields.io/badge/license-MIT-2f9e44)](LICENSE)
 
 [简体中文](README_CN.md) · [Install](#install) · [Configure](#configure) · [Troubleshoot](#troubleshoot)
@@ -74,7 +74,7 @@ check the contract; the contract text lives in
 
 ## Requirements
 
-- Hermes `>=0.21.3,<1.1` (tested on 0.21.3, 0.22.5 and 1.0.4)
+- Hermes `>=0.21.3,<1.2` (tested on 0.21.3, 0.22.5, 1.0.4, 1.0.7 and 1.1.0)
 - A configured Hermes Weixin channel
 - The Python runtime required by current Hermes; do not downgrade it separately
 - Native Windows, Linux, WSL2, or a Linux-based Docker/NAS deployment
