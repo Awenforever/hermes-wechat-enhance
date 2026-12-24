@@ -866,3 +866,27 @@ scanner version plugin-guard-v17):
 * Regression evidence: pure suite 16/16; `scripts/check-consistency.sh` OK; native
   suite 22/22 on Hermes 0.22.5, Hermes 1.0.4 + official weixin 2.0.2, and Hermes 1.0.7 +
   official weixin 2.0.2 (all disposable containers; production untouched).
+
+## Addendum 3.9.0 - Hermes v1.1.x compatibility (2026-12-24, Asia/Shanghai)
+
+Hermes Agent v1.1.0 (release 2026-12-23T20:36:48Z, upstream commit 064c0c9d) still loads the
+existing hook-based plugin path and official Weixin platform plugin. Version 3.9.0 declares
+the tested range `requires_hermes: ">=0.21.3,<1.2"`. No runtime code change was required
+beyond the manifest version/range and documentation; the 3.8.0 runtime code ran unchanged.
+
+Verified 2026-12-24 in disposable Docker containers on the NAS (production untouched):
+
+| Target | Environment | Result |
+| --- | --- | --- |
+| Hermes 1.1.0-desktop | image `nousresearch/hermes-agent:v1.1.0-desktop` local id `cafd513f3d58`, RepoDigest `sha256:c234f5a10c9d99f66b17183dc464346e05b96a2b484d1b30a1cf5e1cda9cd1c8`, index `sha256:f9bdbec535f652fda08141f23bde89b8c862566dbed307deadf4570035f47de9`, `hermes --version` = Hermes Agent v1.1.0 (2026.9.24) upstream 064c0c9d + official weixin 2.0.2 | native suite 22/22; validate `ok=true` (15 checks, 0 failed, 2 existing private-import warnings); doctor rc0 (3.9.0 standalone registration passed); official install + install-hook + controlled joint test passed |
+| Hermes 1.0.7 | `nousresearch/hermes-agent:v1.0.7` + official weixin source 2.0.2 (53b5b5b...) | native suite 22/22 |
+| Hermes 1.0.4 | digest `sha256:84b5589e...` (local id `7c9339da445d`) + official weixin 2.0.2 | native suite 22/22 |
+| Hermes 0.22.5 | digest `sha256:fd822bae...` (local id `49b70739d2e8`) | native suite 22/22 |
+
+Additional checks on v1.1.0-desktop (isolated, `HERMES_HOME` at a scratch directory):
+
+* Pure regression suite on the NAS: 16/16; `scripts/check-consistency.sh` OK; security scan inside `hermes plugins validate` reports `safe`.
+* Official CLI install (fresh home, `HERMES_DISABLE_LAZY_INSTALLS=1` so the default-plugin seeding does not replace the pinned platform plugin): `hermes plugins install file:///tmp/weixin.git --ref 277ede69d5c57d78e12fd475b5f6bc4a02fd887a --yes-deps --enable` (rc0, weixin 2.0.2 enabled), then `hermes plugins install file:///tmp/wc.git --ref <3.9.0-candidate> --yes-deps --enable` (rc0, hermes-wechat-enhance 3.9.0 enabled, source `git pinned@<3.9.0-candidate>`), then `hermes wechat-enhance install-hook` (rc0; `hooks/hermes-wechat-enhance/HOOK.yaml` + `handler.py` installed). `hermes plugins list --json` shows `hermes-wechat-enhance enabled 3.9.0` and `weixin enabled 2.0.2 git pinned@277ede69`.
+* Controlled installed-layout joint test (`joint_v111.py`, real Core `HookRegistry` + installed hook + official weixin 2.0.2 adapter; `wx._send_message` and terminal `_process_message` stubbed, no network): `JOINT_RC=0`, `JOINT_V111_OK`. Hook loaded for gateway:startup/agent:start/agent:end; adapter patch installed `installed=1 already=0 slash_installed=1 slash_already=0 model_route=True errors=0`; `runtime-status.json` version 3.9.0, installed=1, model_route=true, errors=[], pending_bubbles=0, 13/13 capabilities true; inbound context identity `emitter=hermes-wechat-enhance, emitter_version=3.9.0, contract=message-inbound-v1`; rewrite decision routed=1 sent=0; handled decision routed=0 and reply delivered through the patched adapter `send` to the fake transport; ordinary chat routed=1, sent=0, no inbound context and text unchanged.
+* New in v1.1.0: fresh homes seed default plugins at catalog pins (the v1.1.0 image catalog lists weixin 2.0.3 at `29d4315d...`); this release was verified against the production pin weixin 2.0.2 @ `277ede69...` and does not upgrade the platform plugin.
+* Not covered: full `hermes gateway run` process with real iLink network traffic; server (non-desktop) v1.1.0 image; 1.1.x patch releases beyond 1.1.0; Hermes 0.22.6/0.22.7, 1.0.0-1.0.3, 0.23-0.9x; catalog weixin 2.0.3.

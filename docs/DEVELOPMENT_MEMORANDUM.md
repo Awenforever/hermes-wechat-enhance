@@ -681,3 +681,18 @@ requires_hermes declares >=0.21.3,<1.1 only after the three checks above.
   informational MEDIUM/LOW findings remaining (development/test scripts, CI local
   editable install, self-container persistence diagnostic). Pure suite 16/16; native
   suite 22/22 on 0.22.5, 1.0.4 and 1.0.7 (the latter two with official weixin 2.0.2).
+
+## 2026-12-24 - Hermes v1.1.x compatibility (3.9.0)
+
+Hermes Agent v1.1.0 (upstream commit 064c0c9d, desktop image digest c234f5a1...) keeps the
+hook-based plugin path and the official Weixin platform plugin working for
+hermes-wechat-enhance. The v1.1.x release adds a Python plugin SDK (register(ctx) becomes
+deprecated for new plugins with no removal date) and default-plugin seeding for fresh homes
+(v1.1.0 catalog ships weixin 2.0.3; production stays on pinned 2.0.2 @ 277ede69...).
+
+* plugin.yaml: version 3.9.0, `requires_hermes: ">=0.21.3,<1.2"`. Runtime code unchanged from 3.8.0.
+* Verified on v1.1.0-desktop: native suite 22/22; validate ok (15 checks, 2 existing private-import warnings); doctor rc0; pure 16/16; consistency OK.
+* Official CLI install of weixin 2.0.2 pinned@277ede69 + hermes-wechat-enhance 3.9.0 (candidate) in a fresh HERMES_HOME with HERMES_DISABLE_LAZY_INSTALLS=1; `hermes wechat-enhance install-hook` rc0.
+* Controlled installed-layout joint test (real HookRegistry + installed hook + official weixin adapter, fake transport): `JOINT_V111_OK`; adapter patched, runtime-status 3.9.0/errors=[]/13 caps true/pending_bubbles=0, identity fields and rewrite/handled/ordinary paths verified.
+* Also reran 3.9.0 native 22/22 on 0.22.5, 1.0.4 and 1.0.7.
+* Not covered: full gateway process/real iLink traffic, server v1.1.0 image, catalog weixin 2.0.3, and the older untested version ranges listed in 3.7.0.
