@@ -64,7 +64,7 @@ async def token_persistence_contract() -> None:
         calls = 0
         original = weixin.atomic_json_write
 
-        def slow_first_write(path: Path, data: dict[str, str]) -> None:
+        def slow_first_write(path: Path, data: dict[str, str], **kwargs) -> None:
             nonlocal calls
             calls += 1
             if calls == 1:
@@ -163,9 +163,58 @@ def config_contract() -> None:
     require(mode == "queue", f"display.busy_input_mode must be queue, got {mode!r}")
 
 
+async def delivery_uncertain_contract() -> None:
+    if not hasattr(weixin, "_DeliveryUnknownError"):
+        return
+    from hermes_wechat_enhance.v021_bubble_footer import patch_adapter
+
+    adapter = weixin.WeixinAdapter(
+        PlatformConfig(
+            enabled=True,
+            token="test-token",
+            extra={"account_id": "acct-uncertain", "send_chunk_retries": 0, "send_chunk_retry_delay_seconds": 0},
+        )
+    )
+    adapter._send_session = object()
+    require(patch_adapter(adapter), "uncertain contract: patch_adapter failed")
+    original_send = weixin._send_message
+    calls: list[str | None] = []
+
+    async def timeout_send(*args: Any, **kwargs: Any) -> dict[str, Any]:
+        calls.append(kwargs.get("client_id"))
+        raise TimeoutError("simulated response timeout after request may have landed")
+
+    weixin._send_message = timeout_send
+    queue = adapter._hermes_wechat_v021_pending_queue
+    try:
+        result = await adapter.send("peer-uncertain", "hello uncertain")
+        require(not result.success, "delivery-uncertain send reported success")
+        raw = result.raw_response if isinstance(result.raw_response, dict) else {}
+        require(raw.get("delivery_uncertain") is True, f"missing delivery_uncertain contract: {result.raw_response!r}")
+        require(calls and len(calls) == 1, f"delivery-uncertain send retried: {calls!r}")
+        require(queue.count("acct-uncertain", "peer-uncertain") == 0, "delivery-uncertain bubble queued for retry")
+
+        calls.clear()
+        queue.enqueue("acct-uncertain", "peer-uncertain", "cid-uncertain-1", "queued bubble", "hermes")
+        drain = await adapter._drain_pending("peer-uncertain")
+        require(calls == ["cid-uncertain-1"], f"drain did not attempt queued bubble once: {calls!r}")
+        require(queue.count("acct-uncertain", "peer-uncertain") == 0, "uncertain FIFO bubble remained queued")
+        require(drain.get("delivery_uncertain") == 1, f"drain did not report delivery_uncertain: {drain!r}")
+        with queue._connect() as connection:
+            rows = connection.execute("SELECT client_id, chunk, error FROM delivery_uncertain_v1").fetchall()
+        require(len(rows) == 1 and rows[0]["client_id"] == "cid-uncertain-1" and rows[0]["chunk"] == "queued bubble", f"uncertain audit row wrong: {[tuple(r) for r in rows]!r}")
+        require("simulated response timeout" in rows[0]["error"], "uncertain audit row missing error")
+        again = await adapter._drain_pending("peer-uncertain")
+        require(again.get("ok") is True and calls == ["cid-uncertain-1"], "uncertain bubble was retried by a later drain")
+        require(again.get("delivery_uncertain") is None, "later drain reported a phantom uncertain bubble")
+    finally:
+        weixin._send_message = original_send
+
+
 async def main() -> None:
     await token_persistence_contract()
     await stale_token_fallback_contract()
+    await delivery_uncertain_contract()
     fifo_contract()
     config_contract()
     print(json.dumps({"ok": True, "contract": "HERMES_WECHAT_V021_NATIVE_FIFO_V1"}))

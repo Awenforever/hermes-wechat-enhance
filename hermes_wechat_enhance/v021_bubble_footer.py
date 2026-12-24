@@ -40,6 +40,17 @@ _ACTIVE_MODEL: contextvars.ContextVar[str] = contextvars.ContextVar(
 )
 _TRANSPORT_BINDING = contextvars.ContextVar('hermes_wechat_transport_binding', default=None)
 
+
+def _is_delivery_uncertain_error(exc: BaseException) -> bool:
+    """weixin 2.0.3+ marks sends whose outcome may already have reached iLink.
+
+    Such a bubble must never be auto-retried: iLink returns no delivery receipt and a new
+    client_id cannot be de-duplicated.  Surface Core's delivery_uncertain contract instead.
+    """
+    return any(cls.__name__ == "_DeliveryUnknownError" for cls in type(exc).__mro__) or bool(
+        getattr(exc, "delivery_uncertain", False)
+    )
+
 # /btw (side question) is generated outside TurnRunner/stream-consumer
 # provenance.  Core sends the model-authored answer with reply-only metadata,
 # so the footer would fail closed to "hermes".  Scope the resolved session
@@ -1187,6 +1198,19 @@ class PendingBubbleStore:
                     chat_id TEXT NOT NULL,
                     PRIMARY KEY(account_key,chat_key)
                 );
+                CREATE TABLE IF NOT EXISTS delivery_uncertain_v1 (
+                    seq INTEGER PRIMARY KEY AUTOINCREMENT,
+                    original_seq INTEGER NOT NULL,
+                    account_key TEXT NOT NULL,
+                    chat_key TEXT NOT NULL,
+                    client_id TEXT NOT NULL,
+                    chunk TEXT NOT NULL,
+                    model TEXT NOT NULL,
+                    enqueued_at REAL NOT NULL,
+                    attempts INTEGER NOT NULL DEFAULT 0,
+                    observed_at REAL NOT NULL,
+                    error TEXT NOT NULL DEFAULT ''
+                );
                 """
             )
             connection.execute('INSERT OR IGNORE INTO transport_receipt_meta_v1(name,value) VALUES(?,?)',('epoch',secrets.token_hex(32)))
@@ -1357,6 +1381,34 @@ class PendingBubbleStore:
     def remove(self, seq: int) -> None:
         with self._lock, self._connect() as connection:
             connection.execute("DELETE FROM pending_bubbles WHERE seq=?", (int(seq),))
+
+    def record_delivery_uncertain(self, account_id: str, chat_id: str, seq: int, error: str) -> bool:
+        """Move a bubble whose delivery outcome is unknown to a terminal audit ledger.
+
+        weixin >=2.0.3 distinguishes delivery-unknown from refused sends. The bubble may already
+        be in the chat, so it must never be re-sent automatically; keep a bounded audit row for
+        explicit operator reconciliation and remove it from the active FIFO.
+        """
+        account_key, chat_key = self._keys(account_id, chat_id)
+        with self._lock, self._connect() as connection:
+            row = connection.execute(
+                "SELECT * FROM pending_bubbles WHERE seq=? AND account_key=? AND chat_key=?",
+                (int(seq), account_key, chat_key),
+            ).fetchone()
+            if row is None:
+                return False
+            connection.execute(
+                "INSERT INTO delivery_uncertain_v1(original_seq,account_key,chat_key,client_id,chunk,model,enqueued_at,attempts,observed_at,error) VALUES(?,?,?,?,?,?,?,?,?,?)",
+                (
+                    int(row["seq"]), account_key, chat_key, row["client_id"], row["chunk"],
+                    row["model"], row["enqueued_at"], row["attempts"], time.time(), str(error)[:500],
+                ),
+            )
+            connection.execute("DELETE FROM pending_bubbles WHERE seq=?", (int(row["seq"]),))
+            connection.execute(
+                "DELETE FROM delivery_uncertain_v1 WHERE seq NOT IN (SELECT seq FROM delivery_uncertain_v1 ORDER BY seq DESC LIMIT 1000)"
+            )
+            return True
 
     def record_failure(self, seq: int, error: str) -> None:
         with self._lock, self._connect() as connection:
@@ -2388,6 +2440,14 @@ def patch_adapter(adapter: Any) -> bool:
                     client_id=client_id,
                 )
             except Exception as exc:
+                if _is_delivery_uncertain_error(exc):
+                    logger.warning(
+                        "Hermes WeChat Enhance: physical bubble delivery uncertain; not queued for retry peer=%s error=%s",
+                        hashlib.sha256(str(chat_id).encode()).hexdigest()[:12],
+                        exc,
+                    )
+                    refresh_queue_status(_self)
+                    raise
                 pending = await asyncio.to_thread(
                     queue.enqueue, account_id, str(chat_id), client_id, chunk, model, str(exc),
                     binding=_owned_transport_binding(_self, chat_id)
@@ -2500,6 +2560,7 @@ def patch_adapter(adapter: Any) -> bool:
         lock = locks.setdefault(str(chat_id), asyncio.Lock())
         account_id = str(getattr(_self, "_account_id", ""))
         sent = 0
+        uncertain = 0
         async with lock:
             while True:
                 item = await asyncio.to_thread(queue.peek, account_id, str(chat_id))
@@ -2536,6 +2597,18 @@ def patch_adapter(adapter: Any) -> bool:
                         client_id=str(item["client_id"]),
                     )
                 except Exception as exc:
+                    if _is_delivery_uncertain_error(exc):
+                        moved = await asyncio.to_thread(
+                            queue.record_delivery_uncertain, account_id, str(chat_id), int(item["seq"]), str(exc)
+                        )
+                        uncertain += 1
+                        logger.error(
+                            "Hermes WeChat Enhance: deferred FIFO bubble delivery uncertain; not retried peer=%s seq=%s moved=%s error=%s",
+                            hashlib.sha256(str(chat_id).encode()).hexdigest()[:12],
+                            item["seq"], moved, exc,
+                        )
+                        refresh_queue_status(_self)
+                        continue
                     await asyncio.to_thread(
                         queue.record_failure, int(item["seq"]), str(exc)
                     )
@@ -2559,7 +2632,10 @@ def patch_adapter(adapter: Any) -> bool:
                 )
                 sent += 1
         refresh_queue_status(_self)
-        return {"ok": True, "sent": sent, "pending": 0}
+        result = {"ok": True, "sent": sent, "pending": 0}
+        if uncertain:
+            result["delivery_uncertain"] = uncertain
+        return result
 
     async def recover_pending(_self: Any):
         account_id = str(getattr(_self, '_account_id', ''))

@@ -867,18 +867,31 @@ scanner version plugin-guard-v17):
   suite 22/22 on Hermes 0.22.5, Hermes 1.0.4 + official weixin 2.0.2, and Hermes 1.0.7 +
   official weixin 2.0.2 (all disposable containers; production untouched).
 
-## Addendum 3.9.0 - Hermes v1.1.x compatibility (2026-12-24, Asia/Shanghai)
+## Addendum 3.9.0 - Hermes v1.1.x compatibility and weixin 2.0.3 delivery-uncertain handling (2026-12-24, Asia/Shanghai)
 
 Hermes Agent v1.1.0 (release 2026-12-23T20:36:48Z, upstream commit 064c0c9d) still loads the
-existing hook-based plugin path and official Weixin platform plugin. Version 3.9.0 declares
-the tested range `requires_hermes: ">=0.21.3,<1.2"`. No runtime code change was required
-beyond the manifest version/range and documentation; the 3.8.0 runtime code ran unchanged.
+existing hook-based plugin path and the official Weixin platform plugin. Version 3.9.0 declares
+the tested range `requires_hermes: ">=0.21.3,<1.2"` and also adapts the optional
+weixin 2.0.3 platform plugin released with v1.1.0.
+
+Changes:
+
+* plugin.yaml: version 3.9.0, `requires_hermes: ">=0.21.3,<1.2"`; README/README_CN badges and range updated; consistency script updated.
+* weixin 2.0.3 raises `_DeliveryUnknownError` when a send may already have reached iLink and
+  cannot be safely repeated. The patched `_send_text_chunk` wrapper now re-raises that error
+  instead of queueing a retry, so the adapter/Core surface their `delivery_uncertain` partial
+  result without duplicate sends. `drain_pending` moves an uncertain queued bubble to the
+  terminal `delivery_uncertain_v1` SQLite audit table (bounded 1000 rows) instead of retrying it;
+  later bubbles in the FIFO continue normally. Older weixin versions without the error class are
+  unchanged.
+* `scripts/test-v021-native-contract.py`: `slow_first_write` accepts the new `mode=` keyword of
+  `atomic_json_write` (2.0.3); added `delivery_uncertain_contract` covering direct send and drain.
 
 Verified 2026-12-24 in disposable Docker containers on the NAS (production untouched):
 
 | Target | Environment | Result |
 | --- | --- | --- |
-| Hermes 1.1.0-desktop | image `nousresearch/hermes-agent:v1.1.0-desktop` local id `cafd513f3d58`, RepoDigest `sha256:c234f5a10c9d99f66b17183dc464346e05b96a2b484d1b30a1cf5e1cda9cd1c8`, index `sha256:f9bdbec535f652fda08141f23bde89b8c862566dbed307deadf4570035f47de9`, `hermes --version` = Hermes Agent v1.1.0 (2026.9.24) upstream 064c0c9d + official weixin 2.0.2 | native suite 22/22; validate `ok=true` (15 checks, 0 failed, 2 existing private-import warnings); doctor rc0 (3.9.0 standalone registration passed); official install + install-hook + controlled joint test passed |
+| Hermes 1.1.0-desktop | image `nousresearch/hermes-agent:v1.1.0-desktop` local id `sha256:cafd513f3d5857b11f0ffb26769a1aaeddad894f53de920205c5bf2024b730ca` (short `cafd513f3d58`), RepoDigest `nousresearch/hermes-agent@sha256:c234f5a10c9d99f66b17183dc464346e05b96a2b484d1b30a1cf5e1cda9cd1c8`, index `f9bdbec535f652fda08141f23bde89b8c862566dbed307deadf4570035f47de9`, `hermes --version` = Hermes Agent v1.1.0 (2026.9.24) upstream 064c0c9d + official weixin 2.0.2 / 2.0.3 | native suite 22/22 with weixin 2.0.2 (pinned 277ede69) and with weixin 2.0.3 (catalog official@29d4315d); validate `ok=true` (15 checks, 0 failed, 2 existing private-import warnings, scanner safe); doctor rc0; official install + install-hook + controlled joint test passed with both weixin versions |
 | Hermes 1.0.7 | `nousresearch/hermes-agent:v1.0.7` + official weixin source 2.0.2 (53b5b5b...) | native suite 22/22 |
 | Hermes 1.0.4 | digest `sha256:84b5589e...` (local id `7c9339da445d`) + official weixin 2.0.2 | native suite 22/22 |
 | Hermes 0.22.5 | digest `sha256:fd822bae...` (local id `49b70739d2e8`) | native suite 22/22 |
@@ -886,7 +899,8 @@ Verified 2026-12-24 in disposable Docker containers on the NAS (production untou
 Additional checks on v1.1.0-desktop (isolated, `HERMES_HOME` at a scratch directory):
 
 * Pure regression suite on the NAS: 16/16; `scripts/check-consistency.sh` OK; security scan inside `hermes plugins validate` reports `safe`.
-* Official CLI install (fresh home, `HERMES_DISABLE_LAZY_INSTALLS=1` so the default-plugin seeding does not replace the pinned platform plugin): `hermes plugins install file:///tmp/weixin.git --ref 277ede69d5c57d78e12fd475b5f6bc4a02fd887a --yes-deps --enable` (rc0, weixin 2.0.2 enabled), then `hermes plugins install file:///tmp/wc.git --ref <3.9.0-candidate> --yes-deps --enable` (rc0, hermes-wechat-enhance 3.9.0 enabled, source `git pinned@<3.9.0-candidate>`), then `hermes wechat-enhance install-hook` (rc0; `hooks/hermes-wechat-enhance/HOOK.yaml` + `handler.py` installed). `hermes plugins list --json` shows `hermes-wechat-enhance enabled 3.9.0` and `weixin enabled 2.0.2 git pinned@277ede69`.
-* Controlled installed-layout joint test (`joint_v111.py`, real Core `HookRegistry` + installed hook + official weixin 2.0.2 adapter; `wx._send_message` and terminal `_process_message` stubbed, no network): `JOINT_RC=0`, `JOINT_V111_OK`. Hook loaded for gateway:startup/agent:start/agent:end; adapter patch installed `installed=1 already=0 slash_installed=1 slash_already=0 model_route=True errors=0`; `runtime-status.json` version 3.9.0, installed=1, model_route=true, errors=[], pending_bubbles=0, 13/13 capabilities true; inbound context identity `emitter=hermes-wechat-enhance, emitter_version=3.9.0, contract=message-inbound-v1`; rewrite decision routed=1 sent=0; handled decision routed=0 and reply delivered through the patched adapter `send` to the fake transport; ordinary chat routed=1, sent=0, no inbound context and text unchanged.
-* New in v1.1.0: fresh homes seed default plugins at catalog pins (the v1.1.0 image catalog lists weixin 2.0.3 at `29d4315d...`); this release was verified against the production pin weixin 2.0.2 @ `277ede69...` and does not upgrade the platform plugin.
-* Not covered: full `hermes gateway run` process with real iLink network traffic; server (non-desktop) v1.1.0 image; 1.1.x patch releases beyond 1.1.0; Hermes 0.22.6/0.22.7, 1.0.0-1.0.3, 0.23-0.9x; catalog weixin 2.0.3.
+* Official CLI install (fresh home, `HERMES_DISABLE_LAZY_INSTALLS=1` so the default-plugin seeding does not replace the pinned platform plugin): `hermes plugins install file:///tmp/weixin.git --ref 277ede69d5c57d78e12fd475b5f6bc4a02fd887a --yes-deps --enable` (rc0, weixin 2.0.2 enabled), then `hermes plugins install file:///tmp/wc.git --ref <3.9.0-candidate> --yes-deps --enable` (rc0, hermes-wechat-enhance 3.9.0 enabled), then `hermes wechat-enhance install-hook` (rc0; `hooks/hermes-wechat-enhance/HOOK.yaml` + `handler.py` installed).
+* v1.1.0 catalog default: fresh homes seed default plugins at catalog pins and the v1.1.0 image catalog lists weixin 2.0.3 at `29d4315d...`. Installing `hermes plugins install weixin --yes-deps --enable` gives `weixin enabled 2.0.3 catalog:official`; `hermes plugins list --json` with the mirrored 2.0.2 pin gives `weixin enabled 2.0.2 git pinned@277ede69`.
+* Controlled installed-layout joint test (`joint_v111.py`, real Core `HookRegistry` + installed hook + official weixin adapter; `wx._send_message` and terminal `_process_message` stubbed, no network): `JOINT_V111_OK` with **both weixin 2.0.2 and weixin 2.0.3**. Hook loaded for gateway:startup/agent:start/agent:end; adapter patch installed `installed=1 already=0 slash_installed=1 slash_already=0 model_route=True errors=0`; `runtime-status.json` version 3.9.0, installed=1, model_route=true, errors=[], pending_bubbles=0, 13/13 capabilities true; inbound identity `emitter=hermes-wechat-enhance, emitter_version=3.9.0, contract=message-inbound-v1`; rewrite decision routed=1 sent=0; handled decision routed=0 and reply delivered through the patched adapter `send` to the fake transport; ordinary chat routed=1, sent=0, no inbound context and text unchanged.
+* weixin 2.0.3 delivery-uncertain: new native contract verifies that a simulated post-request timeout makes `send()` return `success=False` with `raw_response.delivery_uncertain=True`, performs exactly one transport attempt, leaves no FIFO retry, and a later drain does not resend; a queued bubble moved to `delivery_uncertain_v1` is audited with error and original chunk and is not retried.
+* Not covered: full `hermes gateway run` process with real iLink network traffic; server (non-desktop) v1.1.0 image; 1.1.x patch releases beyond 1.1.0; Hermes 0.22.6/0.22.7, 1.0.0-1.0.3, 0.23-0.9x.
