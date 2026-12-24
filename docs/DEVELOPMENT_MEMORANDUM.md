@@ -681,3 +681,32 @@ requires_hermes declares >=0.21.3,<1.1 only after the three checks above.
   informational MEDIUM/LOW findings remaining (development/test scripts, CI local
   editable install, self-container persistence diagnostic). Pure suite 16/16; native
   suite 22/22 on 0.22.5, 1.0.4 and 1.0.7 (the latter two with official weixin 2.0.2).
+
+## 2026-12-24 - Hermes v1.1.x compatibility and weixin 2.0.3 delivery-uncertain handling (3.9.0)
+
+Hermes Agent v1.1.0 (upstream commit 064c0c9d, desktop image digest c234f5a1...) keeps the
+hook-based plugin path and the official Weixin platform plugin working for
+hermes-wechat-enhance. The v1.1.x release adds a Python plugin SDK (register(ctx) becomes
+deprecated for new plugins with no removal date) and default-plugin seeding for fresh homes.
+
+Changes:
+
+* plugin.yaml: version 3.9.0, `requires_hermes: ">=0.21.3,<1.2"`.
+* weixin 2.0.3 (catalog official@29d4315d in the v1.1.0 image) distinguishes proven refusal from
+  `_DeliveryUnknownError` (request may have reached iLink). Retrying an uncertain bubble with a new
+  client_id can duplicate it, so the patched `_send_text_chunk` re-raises that error and lets the
+  adapter/Core return the `delivery_uncertain` partial result; `drain_pending` moves a queued uncertain
+  bubble to the terminal `delivery_uncertain_v1` table (bounded audit, no auto-retry) and continues
+  with later bubbles. Older weixin versions without `_DeliveryUnknownError` keep their prior path.
+* `scripts/test-v021-native-contract.py` accepts weixin 2.0.3's `mode=` keyword in the token-store
+  fixture and adds `delivery_uncertain_contract` (direct send + FIFO drain).
+
+Verified on v1.1.0-desktop: native suite 22/22 with weixin 2.0.2 pinned@277ede69 and with weixin
+2.0.3 catalog@29d4315d; validate ok (15 checks, 2 existing private-import warnings, scanner safe);
+doctor rc0; pure 16/16; consistency OK; official CLI install + install-hook rc0; controlled
+installed-layout joint test `JOINT_V111_OK` with both weixin 2.0.2 and 2.0.3 (identity fields,
+rewrite/handled/ordinary chat; fake transport). Also reran 3.9.0 native 22/22 on 0.22.5, 1.0.4
+and 1.0.7 with weixin 2.0.2.
+
+Not covered: full gateway process/real iLink traffic, server v1.1.0 image, 1.1.x beyond 1.1.0, and
+the older untested version ranges listed in 3.7.0.
